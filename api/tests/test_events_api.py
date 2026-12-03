@@ -102,3 +102,33 @@ def test_events_endpoint_returns_session_time_order(client):
 
 def test_timeline_404_for_unknown_car(client):
     assert client.get("/v1/sessions/1/cars/99/timeline").status_code == 404
+
+
+def test_recent_cars_lists_newest_first_with_actual_drivers(client):
+    older, newer = Race(), Race()
+    client.post("/v1/events", json={"events": [
+        older.session_info(0, KAM), older.race_started(100, KAM), older.entered(100, KAM),
+    ]})
+    client.post("/v1/events", json={"events": [
+        newer.session_info(0, KAM),
+        newer.session_info(0, GREG),  # spectating teammate: not a driver
+        newer.race_started(100, GREG),
+        newer.entered(100, KAM),
+        newer.road_in(900, KAM),
+    ]})
+
+    cars = client.get("/v1/cars/recent?limit=50").json()
+    keys = [(c["session_id"], c["car_idx"]) for c in cars]
+
+    assert keys.index((newer.session_id, newer.car_idx)) < keys.index((older.session_id, older.car_idx))
+    car = cars[keys.index((newer.session_id, newer.car_idx))]
+    assert car["track"] == "Spa"
+    assert car["car_number"] == "7"
+    assert car["drivers"] == ["Kam Wilson"]
+    assert car["event_count"] == 5
+    assert car["last_session_time"] == 900
+
+
+def test_recent_cars_limit_is_validated(client):
+    assert client.get("/v1/cars/recent?limit=0").status_code == 422
+    assert client.get("/v1/cars/recent?limit=51").status_code == 422
