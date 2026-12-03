@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 
 from fastapi import FastAPI
@@ -21,7 +22,15 @@ logging.basicConfig(
     ],
 )
 
-app = FastAPI()
+# Interactive docs and the OpenAPI schema list every route (admin included),
+# so they are off unless explicitly enabled, e.g. for local development.
+_docs_enabled = os.getenv("ENABLE_API_DOCS", "").lower() in ("1", "true", "yes")
+
+app = FastAPI(
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
 app.include_router(admin_router.router)
 app.include_router(session_router.router)
