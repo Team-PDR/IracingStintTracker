@@ -8,6 +8,7 @@ Monorepo:
 - `ingester/` — the WPF client (described below; paths in the client sections are relative to it).
 - `ingester.Tests/` — xUnit tests for the client. Kept outside `ingester/` because the app project compiles every `.cs` file under its folder.
 - `api/` — FastAPI backend (its own `app/` package, `requirements.txt`). Deployed to AWS Lambda by `.github/workflows/deploy-lambda.yml` on pushes to `main` that touch `api/**` — so never push work-in-progress to `main`.
+- `tools/` — `stint_check.py` (stdlib-only: recent cars, a car's derived timeline with sanity checks, local outbox status) and `package_test_build.ps1` (zips a client build for testers; the zip contains the API key). `docs/swap-test.md` is the live driver-swap test procedure.
 - `docs/event-schema.md` — **the client↔server contract.** Change it, `ingester/Core/Events/TrackerEvent.cs` and `api/app/schemas/event_schemas.py` together.
 
 Clients append immutable events to `POST /v1/events`; the server derives stints, pit stops, drive-throughs and laps from them on read (`api/app/services/derivation.py`, `GET /v1/sessions/{id}/cars/{idx}/timeline`). The old create/patch routes (`/sessions/.../stints`, `/pitstops`, `/laps`) and their tables remain only for clients that haven't upgraded; remove them once none are left.

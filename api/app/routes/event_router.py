@@ -1,8 +1,8 @@
 import logging
 from datetime import datetime
-from typing import Any
+from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ValidationError
 
 from app.dependencies import DbSessionDep, get_api_key
@@ -105,6 +105,43 @@ class StoredEventRead(BaseModel):
     driver_name: str
     payload: dict[str, Any]
     received_at: datetime
+
+
+class RecentCar(BaseModel):
+    session_id: int
+    car_idx: int
+    track: Optional[str]
+    team_name: Optional[str]
+    car_number: Optional[str]
+    drivers: list[str]
+    event_count: int
+    first_received_at: datetime
+    last_received_at: datetime
+    last_session_time: float
+
+
+@router.get("/cars/recent", response_model=list[RecentCar])
+def list_recent_cars(db: DbSessionDep, limit: int = Query(10, ge=1, le=50)):
+    """Cars that most recently sent events, newest first. Use it to find the
+    session_id and car_idx for the timeline endpoint."""
+    cars = []
+    for row in event_repo.get_recent_cars(db, limit):
+        info = event_repo.get_session_info_payload(db, row.session_id, row.car_idx) or {}
+        cars.append(
+            RecentCar(
+                session_id=row.session_id,
+                car_idx=row.car_idx,
+                track=info.get("track"),
+                team_name=info.get("team_name"),
+                car_number=info.get("car_number"),
+                drivers=event_repo.get_driver_names(db, row.session_id, row.car_idx),
+                event_count=row.event_count,
+                first_received_at=row.first_received_at,
+                last_received_at=row.last_received_at,
+                last_session_time=row.last_session_time,
+            )
+        )
+    return cars
 
 
 @router.get(
