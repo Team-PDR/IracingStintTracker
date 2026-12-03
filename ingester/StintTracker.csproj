@@ -21,7 +21,9 @@
     <None Remove="appsettings.json" />
   </ItemGroup>
 
-  <ItemGroup>
+  <!-- appsettings.json holds the API key and is gitignored, so it is absent on CI
+       and fresh clones. The build tolerates that; the app itself requires it. -->
+  <ItemGroup Condition="Exists('appsettings.json')">
     <Content Include="appsettings.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
